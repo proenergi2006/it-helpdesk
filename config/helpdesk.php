@@ -11,6 +11,9 @@ return [
     // akan diingatkan berulang tiap M menit sampai diambil (status berubah dari open).
     'sla_response_minutes' => 15,
     'reminder_interval_minutes' => 3,
+    // Hanya tiket yang disetujui (atau dibuat, bila tanpa approval) pada/setelah waktu ini yang diingatkan,
+    // supaya tiket lama yang menumpuk tidak memicu email. Bisa diubah lewat .env HELPDESK_REMINDER_START_AT.
+    'reminder_start_at' => env('HELPDESK_REMINDER_START_AT', '2026-12-18 00:00:00'),
     // Penerima email tim IT: tiket baru, tiket disetujui, dan pengingat SLA
     'reminder_recipients' => [
         'iwan.hermawan@proenergi.co.id',
