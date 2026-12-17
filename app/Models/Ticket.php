@@ -32,6 +32,8 @@ class Ticket extends Model
         'approved_by',
         'approved_at',
         'approval_note',
+        'last_reminded_at',
+        'reminder_count',
     ];
 
     // Jam SLA mulai berjalan saat tiket disetujui; tiket lama (tanpa approval) dihitung sejak dibuat
@@ -71,6 +73,7 @@ class Ticket extends Model
         'updated_at' => 'datetime',
         'feedback_at' => 'datetime',
         'approved_at' => 'datetime',
+        'last_reminded_at' => 'datetime',
         'taken_at' => 'datetime',
     'resolved_at' => 'datetime',
     ];

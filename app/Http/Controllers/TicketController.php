@@ -183,13 +183,7 @@ class TicketController extends Controller
 
         if (!$needsApproval) {
             try {
-                Mail::to([
-                    'iwan.hermawan@proenergi.co.id',
-                    'fadli.fathur@proenergi.co.id',
-                    'gary.salsabilla@proenergi.co.id',
-                    'sultony.saddam@proenergi.co.id',
-                    'ferry.indrawan@plazatoyota.co.id'
-                ])->send(new TicketCreatedTeam($ticket));
+                Mail::to(config('helpdesk.reminder_recipients'))->send(new TicketCreatedTeam($ticket));
             } catch (\Throwable $e) {
                 Log::error('Gagal kirim email ke tim IT', ['ticket' => $ticket->id, 'error' => $e->getMessage()]);
             }
@@ -307,13 +301,7 @@ class TicketController extends Controller
 
         Mail::to($ticket->email)->send(new TicketApprovalResultUser($ticket));
 
-        Mail::to([
-            'iwan.hermawan@proenergi.co.id',
-            'fadli.fathur@proenergi.co.id',
-            'gary.salsabilla@proenergi.co.id',
-            'sultony.saddam@proenergi.co.id',
-            'ferry.indrawan@plazatoyota.co.id'
-        ])->send(new TicketCreatedTeam($ticket));
+        Mail::to(config('helpdesk.reminder_recipients'))->send(new TicketCreatedTeam($ticket));
 
         return "Ticket #{$ticket->id} disetujui oleh {$approver->name}.".$projectNote;
     }

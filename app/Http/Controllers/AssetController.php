@@ -88,7 +88,13 @@ class AssetController extends Controller
         $auditTotal = $audit?->assetsInScope()->count() ?? 0;
         $auditDone = $audit ? $audit->assetsInScope()->whereIn('id', $audit->items()->pluck('asset_id'))->count() : 0;
 
+        $aging = [];
+        foreach (Asset::AGING_RULES as $key => $rule) {
+            $aging[$key] = $rule + ['assets' => Asset::aging($key)->with(['user', 'checks'])->orderBy('purchase_date')->get()];
+        }
+
         $data = [
+            'aging'        => $aging,
             'total'        => Asset::count(),
             'live'         => $live()->count(),
             'byStatus'     => Asset::selectRaw('status as label, count(*) as total')->groupBy('status')->pluck('total', 'label'),

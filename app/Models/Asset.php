@@ -205,6 +205,28 @@ class Asset extends Model
     }
 
     // Aset yang klasifikasinya patut ditinjau GA: kosong, Asset murah, Inventory mahal, atau harga belum diisi
+    // Batas umur untuk bahan analisa peremajaan: kelompok => [tahun, jenis, subkategori GA yang setara]
+    public const AGING_RULES = [
+        'endpoint' => ['label' => 'Laptop / PC', 'years' => 4, 'types' => ['Laptop', 'PC / Desktop'], 'subs' => ['Komputer & laptop']],
+        'infra'    => ['label' => 'Server & jaringan', 'years' => 5, 'types' => ['Server', 'Switch', 'Router', 'Access Point'], 'subs' => ['Server', 'Router, switch, UPS']],
+    ];
+
+    // Aset yang belum disposal dan umurnya (dari tanggal pembelian) melewati batas kelompoknya
+    public function scopeAging($query, string $group)
+    {
+        $rule = self::AGING_RULES[$group];
+
+        return $query->where('status', '!=', 'disposal')
+            ->where(fn ($q) => $q->whereIn('type', $rule['types'])->orWhereIn('subcategory', $rule['subs']))
+            ->whereNotNull('purchase_date')
+            ->where('purchase_date', '<=', now()->subYears($rule['years'])->toDateString());
+    }
+
+    public function getAgeYearsAttribute(): ?float
+    {
+        return $this->purchase_date ? round($this->purchase_date->floatDiffInYears(now()), 1) : null;
+    }
+
     public function scopeReview($query, string $kind)
     {
         $t = self::capexThreshold();

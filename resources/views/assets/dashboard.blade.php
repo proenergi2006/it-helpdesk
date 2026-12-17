@@ -161,6 +161,62 @@
                 </div>
             </div>
 
+            {{-- Aset melewati batas umur (bahan analisa peremajaan) --}}
+            <div class="bg-white rounded-2xl shadow-sm ring-1 ring-gray-100 p-5">
+                <div class="flex flex-wrap items-baseline justify-between gap-2 mb-1">
+                    <div class="text-xs font-semibold uppercase tracking-wide text-gray-500">Aset melewati batas umur</div>
+                    <div class="text-xs text-gray-500">
+                        @foreach ($aging as $g)
+                            <span class="ml-3">{{ $g['label'] }} &gt; {{ $g['years'] }} thn: <span class="font-semibold {{ $g['assets']->count() ? 'text-amber-600' : 'text-emerald-600' }}">{{ $g['assets']->count() }}</span></span>
+                        @endforeach
+                    </div>
+                </div>
+                <p class="text-xs text-gray-400 mb-3">Umur dihitung dari tanggal pembelian, aset disposal tidak ikut. Aset tanpa tanggal pembelian tidak bisa dihitung.</p>
+                @foreach ($aging as $g)
+                    <details class="mb-3 last:mb-0" {{ $g['assets']->count() ? 'open' : '' }}>
+                        <summary class="cursor-pointer text-sm font-medium text-gray-800 py-1">{{ $g['label'] }} lebih dari {{ $g['years'] }} tahun ({{ $g['assets']->count() }})</summary>
+                        @if ($g['assets']->isEmpty())
+                            <p class="text-sm text-gray-500 py-2">Tidak ada.</p>
+                        @else
+                            <div class="overflow-x-auto">
+                                <table class="min-w-full text-sm">
+                                    <thead>
+                                        <tr class="text-left text-xs uppercase text-gray-500 border-b border-gray-200">
+                                            <th class="py-2 pr-3">Kode</th><th class="py-2 pr-3">Nama</th><th class="py-2 pr-3">Jenis</th>
+                                            <th class="py-2 pr-3">Cabang</th><th class="py-2 pr-3">Pemegang</th><th class="py-2 pr-3">Tgl beli</th>
+                                            <th class="py-2 pr-3">Umur</th><th class="py-2 pr-3">Status</th><th class="py-2">Kondisi terakhir</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach ($g['assets'] as $a)
+                                            @php $chk = $a->checks->first(); @endphp
+                                            <tr class="border-b border-gray-100 hover:bg-gray-50">
+                                                <td class="py-2 pr-3 font-mono text-xs"><a href="{{ route('assets.show', $a) }}" class="text-blue-600 hover:underline">{{ $a->code }}</a></td>
+                                                <td class="py-2 pr-3 text-gray-800">{{ $a->name }}</td>
+                                                <td class="py-2 pr-3 text-gray-600">{{ $a->type }}</td>
+                                                <td class="py-2 pr-3 text-gray-600">{{ $a->cabang }}</td>
+                                                <td class="py-2 pr-3 text-gray-600">{{ $a->holder_name ?? '-' }}</td>
+                                                <td class="py-2 pr-3 text-gray-600 whitespace-nowrap">{{ $a->purchase_date->format('d M Y') }}</td>
+                                                <td class="py-2 pr-3 font-medium text-amber-600 whitespace-nowrap">{{ number_format($a->age_years, 1) }} thn</td>
+                                                <td class="py-2 pr-3 text-gray-600">{{ $a->status_label }}</td>
+                                                <td class="py-2">
+                                                    @if ($chk)
+                                                        <span class="inline-block px-2 py-0.5 rounded-full text-xs ring-1 {{ $chk->condition_badge }}">{{ $chk->condition_label }}</span>
+                                                        <span class="text-xs text-gray-400">{{ $chk->created_at->format('d M Y') }}</span>
+                                                    @else
+                                                        <span class="text-xs text-gray-400">Belum dicek</span>
+                                                    @endif
+                                                </td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                        @endif
+                    </details>
+                @endforeach
+            </div>
+
             {{-- Garansi dan sering diperbaiki --}}
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
                 <div class="bg-white rounded-2xl shadow-sm ring-1 ring-gray-100 p-5">
