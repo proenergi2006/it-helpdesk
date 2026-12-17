@@ -22,6 +22,7 @@ return [
         'sultony.saddam@proenergi.co.id',
         'ferry.indrawan@plazatoyota.co.id',
         'thufail.qolba@proenergi.com',
+        'reno.oktavian@proenergi.com',
     ],
 
     // Aturan pembelian: di bawah batas ini (per unit) pada dasarnya bukan Asset (CAPEX) melainkan Inventory (OPEX).
