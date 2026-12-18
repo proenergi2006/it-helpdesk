@@ -16,15 +16,18 @@
         if (el.value) el.value = fmt(el.value.replace('.', ','));
 
         if (!el.dataset.compact) {
+            // gaya inline (bukan kelas Tailwind) supaya tidak bergantung pada build CSS
             const wrap = document.createElement('div');
-            wrap.className = 'relative';
+            wrap.style.position = 'relative';
+            wrap.style.marginTop = getComputedStyle(el).marginTop;
+            el.style.marginTop = '0';
             el.parentNode.insertBefore(wrap, el);
             wrap.appendChild(el);
             const tag = document.createElement('span');
             tag.textContent = 'Rp';
-            tag.className = 'pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-gray-400';
+            tag.style.cssText = 'position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:12px;color:#9ca3af;pointer-events:none;line-height:1';
             wrap.appendChild(tag);
-            el.classList.add('pl-9');
+            el.style.paddingLeft = '2.25rem';
         }
 
         el.addEventListener('input', () => { el.value = fmt(el.value); });
