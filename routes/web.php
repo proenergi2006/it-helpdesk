@@ -147,6 +147,7 @@ Route::middleware(['auth', 'role:it,ga,logistik'])->group(function () {
 Route::middleware(['auth', 'budget'])->prefix('it-budget')->name('budget.')->group(function () {
     $c = \App\Http\Controllers\BudgetController::class;
     Route::get('/', [$c, 'index'])->name('index');
+    Route::post('/limits', [$c, 'setLimit'])->name('limits.set');
     Route::post('/items', [$c, 'storeItem'])->name('items.store');
     Route::get('/items/{item}', [$c, 'showItem'])->name('items.show');
     Route::put('/items/{item}', [$c, 'updateItem'])->name('items.update');

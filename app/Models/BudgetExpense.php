@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 // Realisasi (pengeluaran) yang mengurangi saldo sebuah pos anggaran
 class BudgetExpense extends Model
 {
-    protected $fillable = ['budget_item_id', 'spent_at', 'amount', 'ref_no', 'description', 'created_by'];
+    protected $fillable = ['budget_item_id', 'division', 'year', 'spent_at', 'amount', 'ref_no', 'description', 'created_by'];
 
     protected $casts = ['spent_at' => 'date', 'amount' => 'float'];
 

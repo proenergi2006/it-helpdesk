@@ -54,6 +54,27 @@ class BudgetTest extends TestCase
         $this->assertSame(12000.0, $item->fresh()->balance);
     }
 
+    public function test_anggaran_divisi_diisi_manual_dan_berkurang_otomatis_tanpa_pos(): void
+    {
+        $user = $this->viewer();
+
+        $this->actingAs($user)->post('/it-budget/limits', ['year' => 2027, 'division' => 'infrastructure', 'amount' => 1000000000])->assertSessionHasNoErrors();
+        $this->actingAs($user)->post('/it-budget/limits', ['year' => 2027, 'division' => 'aplikasi', 'amount' => 120000000]);
+
+        $this->actingAs($user)->post('/it-budget/expenses', ['division' => 'infrastructure', 'year' => 2027, 'spent_at' => '2027-01-10', 'amount' => 250000000, 'description' => 'Server baru'])
+            ->assertSessionHas('success');
+        $this->actingAs($user)->post('/it-budget/expenses', ['division' => 'aplikasi', 'year' => 2027, 'spent_at' => '2027-01-12', 'amount' => 5000000]);
+
+        $page = $this->actingAs($user)->get('/it-budget?year=2027')->assertOk();
+        $page->assertSee('Rp 750.000.000')->assertSee('Rp 115.000.000')->assertSee('Rp 865.000.000')->assertSee('Server baru');
+
+        // anggaran divisi bisa diubah, saldo ikut menyesuaikan; melebihi anggaran memberi peringatan
+        $this->actingAs($user)->post('/it-budget/limits', ['year' => 2027, 'division' => 'aplikasi', 'amount' => 4000000]);
+        $this->actingAs($user)->post('/it-budget/expenses', ['division' => 'aplikasi', 'year' => 2027, 'spent_at' => '2027-02-01', 'amount' => 1000])->assertSessionHas('error');
+
+        $this->actingAs($user)->post('/it-budget/expenses', ['spent_at' => '2027-01-10', 'amount' => 1000])->assertSessionHasErrors('division');
+    }
+
     public function test_realisasi_berlebih_diberi_peringatan_dan_pos_berealisasi_tidak_bisa_dihapus(): void
     {
         $item = $this->item();
@@ -67,11 +88,30 @@ class BudgetTest extends TestCase
         $this->assertNotNull(BudgetItem::find($item->id));
     }
 
+    public function test_pos_dengan_total_dan_jadwal_atau_tanpa_anggaran(): void
+    {
+        $user = $this->viewer();
+        $base = ['year' => 2027, 'division' => 'aplikasi'];
+
+        $this->actingAs($user)->post('/it-budget/items', $base + ['name' => 'Bulanan', 'total' => 1200, 'timing' => 'even']);
+        $this->assertSame(1200.0, BudgetItem::firstWhere('name', 'Bulanan')->total);
+        $this->assertSame(100.0, BudgetItem::firstWhere('name', 'Bulanan')->planMonths()[5]);
+
+        $this->actingAs($user)->post('/it-budget/items', $base + ['name' => 'Tahunan', 'total' => 1772100, 'timing' => '1']);
+        $tahunan = BudgetItem::firstWhere('name', 'Tahunan');
+        $this->assertSame(1772100.0, $tahunan->total);
+        $this->assertSame(1772100.0, $tahunan->planMonths()[0]);
+        $this->assertSame(0.0, $tahunan->planMonths()[1]);
+
+        $this->actingAs($user)->post('/it-budget/items', $base + ['name' => 'Kosong', 'timing' => 'even'])->assertSessionHasErrors('total');
+        $this->assertNull(BudgetItem::firstWhere('name', 'Kosong'));
+    }
+
     public function test_tambah_dan_ubah_pos_menghitung_total_dari_bulan(): void
     {
         $user = $this->viewer();
         $this->actingAs($user)->post('/it-budget/items', [
-            'year' => 2027, 'division' => 'infrastructure', 'name' => 'Internet', 'plan' => [0 => 100, 1 => 200],
+            'year' => 2027, 'division' => 'infrastructure', 'name' => 'Internet', 'timing' => 'manual', 'plan' => [0 => 100, 1 => 200],
         ])->assertSessionHasNoErrors();
 
         $item = BudgetItem::firstWhere('name', 'Internet');
@@ -79,7 +119,7 @@ class BudgetTest extends TestCase
         $this->assertCount(12, $item->plan);
 
         $this->actingAs($user)->put("/it-budget/items/{$item->id}", [
-            'year' => 2027, 'division' => 'infrastructure', 'name' => 'Internet', 'plan' => array_fill(0, 12, 50),
+            'year' => 2027, 'division' => 'infrastructure', 'name' => 'Internet', 'timing' => 'manual', 'plan' => array_fill(0, 12, 50),
         ]);
         $this->assertSame(600.0, $item->fresh()->total);
     }

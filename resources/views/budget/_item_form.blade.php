@@ -1,7 +1,7 @@
 {{-- Form pos anggaran (tambah / ubah). $item: BudgetItem, $action, $method --}}
 @php $plan = old('plan', $item->planMonths()); @endphp
 <form method="POST" action="{{ $action }}" class="space-y-3"
-      x-data="{ total: '', fill() { if (this.total === '') return; const v = Math.round(this.total / 12); this.$root.querySelectorAll('[data-plan]').forEach(e => e.value = v); } }">
+      >
     @csrf
     @if ($method !== 'POST') @method($method) @endif
     <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
@@ -25,19 +25,31 @@
     <label class="block text-xs text-gray-500">Keterangan / alasan pengadaan
         <textarea name="description" rows="2" class="mt-1 w-full rounded-lg border-gray-300 text-sm">{{ old('description', $item->description) }}</textarea>
     </label>
-    <div>
-        <div class="flex flex-wrap items-center gap-2 mb-1">
-            <span class="text-xs text-gray-500">Anggaran per bulan (Rp). Total pos = jumlah 12 bulan.</span>
-            <input type="number" x-model="total" placeholder="Total setahun" class="w-36 rounded-lg border-gray-300 text-xs py-1">
-            <button type="button" @click="fill()" class="text-xs text-indigo-600 hover:underline">Bagi rata 12 bulan</button>
-        </div>
-        <div class="grid grid-cols-3 md:grid-cols-6 lg:grid-cols-12 gap-2">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <label class="text-xs text-gray-500">Total anggaran setahun (Rp)
+            <input type="number" step="any" min="0" name="total" value="{{ old('total', $item->exists ? (float) $item->total : '') }}" class="mt-1 w-full rounded-lg border-gray-300 text-sm" placeholder="mis. 12888000">
+        </label>
+        <label class="text-xs text-gray-500">Jadwal pembayaran
+            <select name="timing" class="mt-1 w-full rounded-lg border-gray-300 text-sm">
+                @php $timing = old('timing', $item->exists ? 'manual' : 'even'); @endphp
+                <option value="even" @selected($timing === 'even')>Bagi rata 12 bulan (langganan bulanan)</option>
+                @foreach (\App\Models\BudgetItem::MONTHS as $i => $m)
+                    <option value="{{ $i + 1 }}" @selected($timing == $i + 1)>Sekali bayar di {{ $m }} (tahunan / pembelian)</option>
+                @endforeach
+                <option value="manual" @selected($timing === 'manual')>Pakai rincian per bulan di bawah</option>
+            </select>
+        </label>
+        <p class="text-xs text-gray-400 md:self-end">Isi total lalu pilih jadwal, itu cukup. Rincian per bulan di bawah hanya dipakai bila jadwal "Pakai rincian per bulan".</p>
+    </div>
+    <details {{ $item->exists ? 'open' : '' }}>
+        <summary class="cursor-pointer text-xs text-gray-500">Rincian anggaran per bulan (opsional)</summary>
+        <div class="grid grid-cols-3 md:grid-cols-6 lg:grid-cols-12 gap-2 mt-2">
             @foreach (\App\Models\BudgetItem::MONTHS as $i => $m)
                 <label class="text-[11px] text-gray-400">{{ $m }}
-                    <input type="number" step="any" min="0" name="plan[{{ $i }}]" data-plan value="{{ (float) ($plan[$i] ?? 0) ?: '' }}" class="mt-0.5 w-full rounded-md border-gray-300 text-xs px-1.5 py-1">
+                    <input type="number" step="any" min="0" name="plan[{{ $i }}]" value="{{ (float) ($plan[$i] ?? 0) ?: '' }}" class="mt-0.5 w-full rounded-md border-gray-300 text-xs px-1.5 py-1">
                 </label>
             @endforeach
         </div>
-    </div>
+    </details>
     <button class="px-4 py-2 bg-indigo-600 text-white text-sm rounded-lg hover:bg-indigo-500">{{ $submit ?? 'Simpan' }}</button>
 </form>

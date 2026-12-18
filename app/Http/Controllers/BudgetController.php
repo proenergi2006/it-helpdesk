@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\BudgetExpense;
 use App\Models\BudgetItem;
+use App\Models\BudgetLimit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -17,29 +18,32 @@ class BudgetController extends Controller
 
     public function index(Request $request)
     {
-        $year = (int) ($request->query('year') ?: BudgetItem::max('year') ?: 2027);
+        $year = (int) ($request->query('year') ?: max(BudgetItem::max('year'), BudgetLimit::max('year')) ?: 2027);
 
         $items = BudgetItem::where('year', $year)->withSum('expenses', 'amount')->orderBy('sort')->orderBy('id')->get();
+
+        // Anggaran setahun per divisi: diisi manual; bila belum diisi, memakai jumlah pos
+        $limits = BudgetLimit::where('year', $year)->pluck('amount', 'division');
+        $spentBy = BudgetExpense::where('year', $year)->selectRaw('division, sum(amount) as total')->groupBy('division')->pluck('total', 'division');
 
         $summary = [];
         foreach (BudgetItem::DIVISIONS as $key => $label) {
             $list = $items->where('division', $key);
-            $total = $list->sum('total');
-            $spent = $list->sum(fn ($i) => $i->spent);
+            $itemsTotal = (float) $list->sum('total');
+            $total = $limits->has($key) ? (float) $limits[$key] : $itemsTotal;
+            $spent = (float) ($spentBy[$key] ?? 0);
             $summary[$key] = [
                 'label' => $label, 'total' => $total, 'spent' => $spent, 'balance' => $total - $spent,
                 'percent' => $total > 0 ? round($spent / $total * 100, 1) : 0,
+                'limit_set' => $limits->has($key), 'items_total' => $itemsTotal,
                 'groups' => $list->groupBy(fn ($i) => $i->group_name ?: 'Lainnya'),
             ];
         }
 
-        $years = BudgetItem::select('year')->distinct()->orderByDesc('year')->pluck('year');
-        if (!$years->contains($year)) {
-            $years = $years->push($year)->sortDesc()->values();
-        }
+        $years = BudgetItem::select('year')->distinct()->pluck('year')->merge(BudgetLimit::select('year')->distinct()->pluck('year'))
+            ->push($year)->unique()->sortDesc()->values();
 
-        $recent = BudgetExpense::with('item', 'creator')->whereHas('item', fn ($q) => $q->where('year', $year))
-            ->latest('spent_at')->latest('id')->limit(10)->get();
+        $recent = BudgetExpense::with('item', 'creator')->where('year', $year)->latest('spent_at')->latest('id')->limit(10)->get();
 
         return view('budget.index', compact('year', 'years', 'items', 'summary', 'recent'));
     }
@@ -71,14 +75,29 @@ class BudgetController extends Controller
             'group_name'  => 'nullable|string|max:255',
             'name'        => 'required|string|max:255',
             'description' => 'nullable|string|max:2000',
+            'total'       => 'nullable|numeric|min:0|max:100000000000',
+            'timing'      => 'nullable|in:manual,even,1,2,3,4,5,6,7,8,9,10,11,12',
             'plan'        => 'nullable|array|max:12',
             'plan.*'      => 'nullable|numeric|min:0|max:100000000000',
         ];
     }
 
+    // Anggaran per bulan: dari total + jadwal (bagi rata / sekali di bulan tertentu), atau dari 12 kotak bulanan
     private function planFrom(array $data): array
     {
-        $plan = array_map(fn ($i) => (float) ($data['plan'][$i] ?? 0), range(0, 11));
+        $total = (float) ($data['total'] ?? 0);
+        $timing = $data['timing'] ?? 'manual';
+        $monthly = array_map(fn ($i) => (float) ($data['plan'][$i] ?? 0), range(0, 11));
+
+        if ($total > 0 && $timing !== 'manual') {
+            $plan = $timing === 'even' ? array_fill(0, 12, round($total / 12, 2)) : array_replace(array_fill(0, 12, 0.0), [(int) $timing - 1 => $total]);
+        } elseif (array_sum($monthly) > 0) {
+            $plan = $monthly;
+        } elseif ($total > 0) {
+            $plan = array_fill(0, 12, round($total / 12, 2));
+        } else {
+            throw \Illuminate\Validation\ValidationException::withMessages(['total' => 'Isi total anggaran, atau anggaran per bulan, minimal salah satunya.']);
+        }
 
         return ['plan' => $plan, 'total' => array_sum($plan)];
     }
@@ -88,7 +107,7 @@ class BudgetController extends Controller
         $data = $request->validate($this->itemRules());
 
         $item = BudgetItem::create(array_merge(
-            collect($data)->except('plan')->all(),
+            collect($data)->except(['plan', 'total', 'timing'])->all(),
             $this->planFrom($data),
             ['sort' => (int) BudgetItem::where('year', $data['year'])->max('sort') + 1, 'created_by' => Auth::id()]
         ));
@@ -99,7 +118,7 @@ class BudgetController extends Controller
     public function updateItem(Request $request, BudgetItem $item)
     {
         $data = $request->validate($this->itemRules());
-        $item->update(array_merge(collect($data)->except('plan')->all(), $this->planFrom($data)));
+        $item->update(array_merge(collect($data)->except(['plan', 'total', 'timing'])->all(), $this->planFrom($data)));
 
         return redirect()->route('budget.items.show', $item)->with('success', 'Pos anggaran diperbarui.');
     }
@@ -115,23 +134,51 @@ class BudgetController extends Controller
         return redirect()->route('budget.index', ['year' => $item->year])->with('success', 'Pos anggaran dihapus.');
     }
 
+    public function setLimit(Request $request)
+    {
+        $data = $request->validate([
+            'year'     => 'required|integer|min:2020|max:2100',
+            'division' => 'required|in:'.implode(',', array_keys(BudgetItem::DIVISIONS)),
+            'amount'   => 'required|numeric|min:0|max:100000000000000',
+        ]);
+
+        BudgetLimit::updateOrCreate(
+            ['year' => $data['year'], 'division' => $data['division']],
+            ['amount' => $data['amount'], 'updated_by' => Auth::id()]
+        );
+
+        return back()->with('success', 'Anggaran '.BudgetItem::DIVISIONS[$data['division']].' '.$data['year'].' disimpan: Rp '.number_format($data['amount'], 0, ',', '.').'.');
+    }
+
     public function storeExpense(Request $request)
     {
         $data = $request->validate([
-            'budget_item_id' => 'required|exists:budget_items,id',
+            'division'       => 'required_without:budget_item_id|nullable|in:'.implode(',', array_keys(BudgetItem::DIVISIONS)),
+            'year'           => 'required_without:budget_item_id|nullable|integer|min:2020|max:2100',
+            'budget_item_id' => 'nullable|exists:budget_items,id',
             'spent_at'       => 'required|date',
             'amount'         => 'required|numeric|gt:0|max:100000000000',
             'ref_no'         => 'nullable|string|max:100',
             'description'    => 'nullable|string|max:255',
         ]);
 
+        // bila memilih pos, divisi dan tahun mengikuti pos itu
+        if (!empty($data['budget_item_id'])) {
+            $item = BudgetItem::find($data['budget_item_id']);
+            $data['division'] = $item->division;
+            $data['year'] = $item->year;
+        }
+
         $expense = BudgetExpense::create($data + ['created_by' => Auth::id()]);
-        $item = $expense->item()->withSum('expenses', 'amount')->first();
 
-        $note = $item->balance < 0 ? ' Perhatian: realisasi melebihi anggaran pos ini.' : '';
+        $label = BudgetItem::DIVISIONS[$expense->division];
+        $total = (float) (BudgetLimit::where('year', $expense->year)->where('division', $expense->division)->value('amount')
+            ?? BudgetItem::where('year', $expense->year)->where('division', $expense->division)->sum('total'));
+        $balance = $total - (float) BudgetExpense::where('year', $expense->year)->where('division', $expense->division)->sum('amount');
 
-        return back()->with($item->balance < 0 ? 'error' : 'success',
-            'Realisasi Rp '.number_format($expense->amount, 0, ',', '.')." dicatat. Saldo \"{$item->name}\": Rp ".number_format($item->balance, 0, ',', '.').'.'.$note);
+        $msg = 'Realisasi Rp '.number_format($expense->amount, 0, ',', '.')." dicatat. Saldo $label {$expense->year}: Rp ".number_format($balance, 0, ',', '.').'.';
+
+        return back()->with($balance < 0 ? 'error' : 'success', $balance < 0 ? $msg.' Perhatian: realisasi melebihi anggaran divisi.' : $msg);
     }
 
     public function destroyExpense(BudgetExpense $expense)
