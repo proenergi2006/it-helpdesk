@@ -25,6 +25,12 @@ return [
         'reno.oktavian@proenergi.com',
     ],
 
+    // Hanya email ini yang bisa melihat dan mengelola menu IT Budgeting
+    'budget_viewers' => [
+        'iwan.hermawan@proenergi.co.id',
+        'reno.oktavian@proenergi.com',
+    ],
+
     // Aturan pembelian: di bawah batas ini (per unit) pada dasarnya bukan Asset (CAPEX) melainkan Inventory (OPEX).
     // Pengecualian ada di tangan GA, misalnya barang habis pakai di atas batas tetap Inventory.
     'capex_threshold' => 2000000,

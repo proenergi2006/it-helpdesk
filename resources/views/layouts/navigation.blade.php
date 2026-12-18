@@ -44,6 +44,10 @@
                             <a href="{{ route('assets.dashboard') }}" class="px-3 py-2 rounded-lg text-sm font-medium transition {{ request()->routeIs('assets.*') ? 'bg-white/10 text-white' : 'text-slate-300 hover:text-white hover:bg-white/5' }}">Aset</a>
                         @endif
 
+                        @if (\App\Http\Controllers\BudgetController::allows(Auth::user()))
+                            <a href="{{ route('budget.index') }}" class="px-3 py-2 rounded-lg text-sm font-medium transition {{ request()->routeIs('budget.*') ? 'bg-white/10 text-white' : 'text-slate-300 hover:text-white hover:bg-white/5' }}">IT Budgeting</a>
+                        @endif
+
                         <a href="{{ route('trend') }}" class="px-3 py-2 rounded-lg text-sm font-medium transition {{ request()->routeIs('trend') ? 'bg-white/10 text-white' : 'text-slate-300 hover:text-white hover:bg-white/5' }}">Trend</a>
 
                         <div x-data="{ openReport: false }" class="relative">
@@ -220,6 +224,13 @@
                     <a href="{{ route('assets.dashboard') }}"
                        class="block rounded-2xl bg-white/5 px-4 py-3 text-slate-200 ring-1 ring-white/10 hover:ring-cyan-400/30 transition">
                         Aset
+                    </a>
+                @endif
+
+                @if (\App\Http\Controllers\BudgetController::allows(Auth::user()))
+                    <a href="{{ route('budget.index') }}"
+                       class="block rounded-2xl bg-white/5 px-4 py-3 text-slate-200 ring-1 ring-white/10 hover:ring-cyan-400/30 transition">
+                        IT Budgeting
                     </a>
                 @endif
 
