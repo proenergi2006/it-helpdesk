@@ -4,7 +4,7 @@
       >
     @csrf
     @if ($method !== 'POST') @method($method) @endif
-    <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+    <div class="grid grid-cols-1 md:grid-cols-5 gap-3">
         <label class="text-xs text-gray-500">Tahun
             <input type="number" name="year" value="{{ old('year', $item->year) }}" required class="mt-1 w-full rounded-lg border-gray-300 text-sm">
         </label>
@@ -12,6 +12,13 @@
             <select name="division" class="mt-1 w-full rounded-lg border-gray-300 text-sm">
                 @foreach (\App\Models\BudgetItem::DIVISIONS as $k => $l)
                     <option value="{{ $k }}" @selected(old('division', $item->division) === $k)>{{ $l }}</option>
+                @endforeach
+            </select>
+        </label>
+        <label class="text-xs text-gray-500">Jenis
+            <select name="kind" class="mt-1 w-full rounded-lg border-gray-300 text-sm">
+                @foreach (\App\Models\BudgetItem::KINDS as $k => $l)
+                    <option value="{{ $k }}" @selected(old('kind', $item->kind ?: 'opex') === $k)>{{ $l }} ({{ \App\Models\BudgetItem::KIND_HINTS[$k] }})</option>
                 @endforeach
             </select>
         </label>

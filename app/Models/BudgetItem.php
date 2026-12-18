@@ -9,9 +9,14 @@ class BudgetItem extends Model
 {
     public const DIVISIONS = ['aplikasi' => 'Aplikasi', 'infrastructure' => 'Infrastructure'];
 
+    // OPEX = biaya langganan / rutin setahun, CAPEX = investasi (beli di awal)
+    public const KINDS = ['opex' => 'OPEX', 'capex' => 'CAPEX'];
+
+    public const KIND_HINTS = ['opex' => 'Langganan / rutin', 'capex' => 'Investasi'];
+
     public const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
-    protected $fillable = ['year', 'division', 'group_name', 'name', 'description', 'plan', 'total', 'sort', 'created_by'];
+    protected $fillable = ['year', 'division', 'kind', 'group_name', 'name', 'description', 'plan', 'total', 'sort', 'created_by'];
 
     protected $casts = ['plan' => 'array', 'total' => 'float'];
 

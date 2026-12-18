@@ -14,7 +14,7 @@
             @if ($errors->any())<div class="p-3 rounded-lg bg-red-50 text-red-700 border border-red-200 text-sm">{{ $errors->first() }}</div>@endif
 
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div class="bg-white rounded-2xl shadow-sm ring-1 ring-gray-100 p-5"><div class="text-xs uppercase text-gray-500">Anggaran</div><div class="mt-1 text-2xl font-semibold">{{ $rp($item->total) }}</div><div class="text-xs text-gray-400">{{ \App\Models\BudgetItem::DIVISIONS[$item->division] ?? $item->division }}{{ $item->group_name ? ' · '.$item->group_name : '' }}</div></div>
+                <div class="bg-white rounded-2xl shadow-sm ring-1 ring-gray-100 p-5"><div class="text-xs uppercase text-gray-500">Anggaran</div><div class="mt-1 text-2xl font-semibold">{{ $rp($item->total) }}</div><div class="text-xs text-gray-400">{{ \App\Models\BudgetItem::DIVISIONS[$item->division] ?? $item->division }} · {{ strtoupper($item->kind) }}{{ $item->group_name ? ' · '.$item->group_name : '' }}</div></div>
                 <div class="bg-white rounded-2xl shadow-sm ring-1 ring-gray-100 p-5"><div class="text-xs uppercase text-gray-500">Terpakai</div><div class="mt-1 text-2xl font-semibold">{{ $rp($item->spent) }}</div><div class="text-xs text-gray-400">{{ $item->used_percent }}% dari anggaran</div></div>
                 <div class="bg-white rounded-2xl shadow-sm ring-1 ring-gray-100 p-5"><div class="text-xs uppercase text-gray-500">Saldo</div><div class="mt-1 text-2xl font-semibold {{ $item->balance < 0 ? 'text-red-600' : 'text-emerald-600' }}">{{ $rp($item->balance) }}</div>@if ($item->balance < 0)<div class="text-xs text-red-600">Melebihi anggaran</div>@endif</div>
             </div>

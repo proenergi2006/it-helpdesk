@@ -58,19 +58,19 @@ class BudgetTest extends TestCase
     {
         $user = $this->viewer();
 
-        $this->actingAs($user)->post('/it-budget/limits', ['year' => 2027, 'division' => 'infrastructure', 'amount' => 1000000000])->assertSessionHasNoErrors();
-        $this->actingAs($user)->post('/it-budget/limits', ['year' => 2027, 'division' => 'aplikasi', 'amount' => 120000000]);
+        $this->actingAs($user)->post('/it-budget/limits', ['year' => 2027, 'division' => 'infrastructure', 'kind' => 'opex', 'amount' => 1000000000])->assertSessionHasNoErrors();
+        $this->actingAs($user)->post('/it-budget/limits', ['year' => 2027, 'division' => 'aplikasi', 'kind' => 'opex', 'amount' => 120000000]);
 
-        $this->actingAs($user)->post('/it-budget/expenses', ['division' => 'infrastructure', 'year' => 2027, 'spent_at' => '2027-01-10', 'amount' => 250000000, 'description' => 'Server baru'])
+        $this->actingAs($user)->post('/it-budget/expenses', ['division' => 'infrastructure', 'kind' => 'opex', 'year' => 2027, 'spent_at' => '2027-01-10', 'amount' => 250000000, 'description' => 'Server baru'])
             ->assertSessionHas('success');
-        $this->actingAs($user)->post('/it-budget/expenses', ['division' => 'aplikasi', 'year' => 2027, 'spent_at' => '2027-01-12', 'amount' => 5000000]);
+        $this->actingAs($user)->post('/it-budget/expenses', ['division' => 'aplikasi', 'kind' => 'opex', 'year' => 2027, 'spent_at' => '2027-01-12', 'amount' => 5000000]);
 
         $page = $this->actingAs($user)->get('/it-budget?year=2027')->assertOk();
         $page->assertSee('Rp 750.000.000')->assertSee('Rp 115.000.000')->assertSee('Rp 865.000.000')->assertSee('Server baru');
 
         // anggaran divisi bisa diubah, saldo ikut menyesuaikan; melebihi anggaran memberi peringatan
-        $this->actingAs($user)->post('/it-budget/limits', ['year' => 2027, 'division' => 'aplikasi', 'amount' => 4000000]);
-        $this->actingAs($user)->post('/it-budget/expenses', ['division' => 'aplikasi', 'year' => 2027, 'spent_at' => '2027-02-01', 'amount' => 1000])->assertSessionHas('error');
+        $this->actingAs($user)->post('/it-budget/limits', ['year' => 2027, 'division' => 'aplikasi', 'kind' => 'opex', 'amount' => 4000000]);
+        $this->actingAs($user)->post('/it-budget/expenses', ['division' => 'aplikasi', 'kind' => 'opex', 'year' => 2027, 'spent_at' => '2027-02-01', 'amount' => 1000])->assertSessionHas('error');
 
         $this->actingAs($user)->post('/it-budget/expenses', ['spent_at' => '2027-01-10', 'amount' => 1000])->assertSessionHasErrors('division');
     }
@@ -79,16 +79,36 @@ class BudgetTest extends TestCase
     {
         $user = $this->viewer();
 
-        $this->actingAs($user)->post('/it-budget/limits', ['year' => 2027, 'division' => 'infrastructure', 'amount' => '1.549.190.000'])->assertSessionHasNoErrors();
+        $this->actingAs($user)->post('/it-budget/limits', ['year' => 2027, 'division' => 'infrastructure', 'kind' => 'opex', 'amount' => '1.549.190.000'])->assertSessionHasNoErrors();
         $this->assertSame(1549190000.0, \App\Models\BudgetLimit::first()->amount);
 
-        $this->actingAs($user)->post('/it-budget/expenses', ['division' => 'infrastructure', 'year' => 2027, 'spent_at' => '2027-01-10', 'amount' => 'Rp 2.500.000,50'])->assertSessionHasNoErrors();
+        $this->actingAs($user)->post('/it-budget/expenses', ['division' => 'infrastructure', 'kind' => 'opex', 'year' => 2027, 'spent_at' => '2027-01-10', 'amount' => 'Rp 2.500.000,50'])->assertSessionHasNoErrors();
         $this->assertSame(2500000.5, BudgetExpense::first()->amount);
 
-        $this->actingAs($user)->post('/it-budget/items', ['year' => 2027, 'division' => 'aplikasi', 'name' => 'Apple', 'total' => '1.772.100', 'timing' => '1']);
+        $this->actingAs($user)->post('/it-budget/items', ['year' => 2027, 'division' => 'aplikasi', 'kind' => 'opex', 'name' => 'Apple', 'total' => '1.772.100', 'timing' => '1']);
         $this->assertSame(1772100.0, BudgetItem::firstWhere('name', 'Apple')->total);
 
         $this->actingAs($user)->get('/it-budget?year=2027')->assertOk()->assertSee('data-rupiah', false);
+    }
+
+    public function test_opex_dan_capex_dipisah_per_divisi(): void
+    {
+        $user = $this->viewer();
+        $this->actingAs($user)->post('/it-budget/limits', ['year' => 2027, 'division' => 'infrastructure', 'kind' => 'opex', 'amount' => 300000000]);
+        $this->actingAs($user)->post('/it-budget/limits', ['year' => 2027, 'division' => 'infrastructure', 'kind' => 'capex', 'amount' => 1000000000]);
+
+        $this->actingAs($user)->post('/it-budget/expenses', ['division' => 'infrastructure', 'kind' => 'capex', 'year' => 2027, 'spent_at' => '2027-03-01', 'amount' => 615000000, 'description' => 'Server Monitoring']);
+        $this->actingAs($user)->post('/it-budget/expenses', ['division' => 'infrastructure', 'kind' => 'opex', 'year' => 2027, 'spent_at' => '2027-03-02', 'amount' => 6105000, 'description' => 'M365']);
+
+        $page = $this->actingAs($user)->get('/it-budget?year=2027')->assertOk();
+        $page->assertSee('Rp 385.000.000')->assertSee('Rp 293.895.000')->assertSee('Rp 1.300.000.000');
+
+        // pos capex: realisasi lewat pos mengikuti jenis pos
+        $capex = $this->item(['division' => 'infrastructure', 'kind' => 'capex', 'name' => 'UPS', 'total' => 60000000]);
+        $this->actingAs($user)->post('/it-budget/expenses', ['budget_item_id' => $capex->id, 'spent_at' => '2027-01-05', 'amount' => 60000000]);
+        $this->assertSame('capex', BudgetExpense::latest('id')->first()->kind);
+
+        $this->actingAs($user)->post('/it-budget/limits', ['year' => 2027, 'division' => 'aplikasi', 'amount' => 1])->assertSessionHasErrors('kind');
     }
 
     public function test_realisasi_berlebih_diberi_peringatan_dan_pos_berealisasi_tidak_bisa_dihapus(): void
@@ -107,7 +127,7 @@ class BudgetTest extends TestCase
     public function test_pos_dengan_total_dan_jadwal_atau_tanpa_anggaran(): void
     {
         $user = $this->viewer();
-        $base = ['year' => 2027, 'division' => 'aplikasi'];
+        $base = ['year' => 2027, 'division' => 'aplikasi', 'kind' => 'opex'];
 
         $this->actingAs($user)->post('/it-budget/items', $base + ['name' => 'Bulanan', 'total' => 1200, 'timing' => 'even']);
         $this->assertSame(1200.0, BudgetItem::firstWhere('name', 'Bulanan')->total);
@@ -127,7 +147,7 @@ class BudgetTest extends TestCase
     {
         $user = $this->viewer();
         $this->actingAs($user)->post('/it-budget/items', [
-            'year' => 2027, 'division' => 'infrastructure', 'name' => 'Internet', 'timing' => 'manual', 'plan' => [0 => 100, 1 => 200],
+            'year' => 2027, 'division' => 'infrastructure', 'kind' => 'capex', 'name' => 'Internet', 'timing' => 'manual', 'plan' => [0 => 100, 1 => 200],
         ])->assertSessionHasNoErrors();
 
         $item = BudgetItem::firstWhere('name', 'Internet');
@@ -135,7 +155,7 @@ class BudgetTest extends TestCase
         $this->assertCount(12, $item->plan);
 
         $this->actingAs($user)->put("/it-budget/items/{$item->id}", [
-            'year' => 2027, 'division' => 'infrastructure', 'name' => 'Internet', 'timing' => 'manual', 'plan' => array_fill(0, 12, 50),
+            'year' => 2027, 'division' => 'infrastructure', 'kind' => 'capex', 'name' => 'Internet', 'timing' => 'manual', 'plan' => array_fill(0, 12, 50),
         ]);
         $this->assertSame(600.0, $item->fresh()->total);
     }

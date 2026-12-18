@@ -46,7 +46,7 @@ class ImportBudget extends Command
         }
 
         $rows = [];
-        foreach ([[self::SHEET_APP, 'readApplications', 'aplikasi'], [self::SHEET_RENEWAL, 'readRenewal', 'infrastructure'], [self::SHEET_FIXED, 'readFixedAssets', 'infrastructure']] as [$sheet, $method, $division]) {
+        foreach ([[self::SHEET_APP, 'readApplications', 'aplikasi', 'opex'], [self::SHEET_RENEWAL, 'readRenewal', 'infrastructure', 'opex'], [self::SHEET_FIXED, 'readFixedAssets', 'infrastructure', 'capex']] as [$sheet, $method, $division, $kind]) {
             $ws = $this->sheet($file, $sheet);
             if (!$ws) {
                 $this->error("Sheet \"$sheet\" tidak ditemukan.");
@@ -56,7 +56,7 @@ class ImportBudget extends Command
             $found = $this->$method($ws);
             $this->line(sprintf('%-28s %3d pos  Rp %s', $sheet, count($found), number_format(array_sum(array_column($found, 'total')), 0, ',', '.')));
             foreach ($found as $r) {
-                $rows[] = $r + ['division' => $division];
+                $rows[] = $r + ['division' => $division, 'kind' => $kind];
             }
         }
 

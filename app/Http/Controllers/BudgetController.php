@@ -47,21 +47,30 @@ class BudgetController extends Controller
 
         $items = BudgetItem::where('year', $year)->withSum('expenses', 'amount')->orderBy('sort')->orderBy('id')->get();
 
-        // Anggaran setahun per divisi: diisi manual; bila belum diisi, memakai jumlah pos
-        $limits = BudgetLimit::where('year', $year)->pluck('amount', 'division');
-        $spentBy = BudgetExpense::where('year', $year)->selectRaw('division, sum(amount) as total')->groupBy('division')->pluck('total', 'division');
+        // Anggaran setahun per divisi dan jenis (OPEX / CAPEX): diisi manual; bila belum diisi, memakai jumlah pos
+        $limits = BudgetLimit::where('year', $year)->get()->mapWithKeys(fn ($l) => [$l->division.'|'.$l->kind => (float) $l->amount]);
+        $spentBy = BudgetExpense::where('year', $year)->selectRaw('division, kind, sum(amount) as total')->groupBy('division', 'kind')->get()
+            ->mapWithKeys(fn ($r) => [$r->division.'|'.$r->kind => (float) $r->total]);
 
         $summary = [];
         foreach (BudgetItem::DIVISIONS as $key => $label) {
-            $list = $items->where('division', $key);
-            $itemsTotal = (float) $list->sum('total');
-            $total = $limits->has($key) ? (float) $limits[$key] : $itemsTotal;
-            $spent = (float) ($spentBy[$key] ?? 0);
+            $kinds = [];
+            foreach (BudgetItem::KINDS as $kind => $kindLabel) {
+                $list = $items->where('division', $key)->where('kind', $kind);
+                $itemsTotal = (float) $list->sum('total');
+                $total = $limits->has("$key|$kind") ? $limits["$key|$kind"] : $itemsTotal;
+                $spent = (float) ($spentBy["$key|$kind"] ?? 0);
+                $kinds[$kind] = [
+                    'label' => $kindLabel, 'hint' => BudgetItem::KIND_HINTS[$kind], 'total' => $total, 'spent' => $spent, 'balance' => $total - $spent,
+                    'limit_set' => $limits->has("$key|$kind"), 'items_total' => $itemsTotal,
+                    'groups' => $list->groupBy(fn ($i) => $i->group_name ?: 'Lainnya'),
+                ];
+            }
+            $total = array_sum(array_column($kinds, 'total'));
+            $spent = array_sum(array_column($kinds, 'spent'));
             $summary[$key] = [
                 'label' => $label, 'total' => $total, 'spent' => $spent, 'balance' => $total - $spent,
-                'percent' => $total > 0 ? round($spent / $total * 100, 1) : 0,
-                'limit_set' => $limits->has($key), 'items_total' => $itemsTotal,
-                'groups' => $list->groupBy(fn ($i) => $i->group_name ?: 'Lainnya'),
+                'kinds' => $kinds, 'items_total' => array_sum(array_column($kinds, 'items_total')),
             ];
         }
 
@@ -97,6 +106,7 @@ class BudgetController extends Controller
         return [
             'year'        => 'required|integer|min:2020|max:2100',
             'division'    => 'required|in:'.implode(',', array_keys(BudgetItem::DIVISIONS)),
+            'kind'        => 'required|in:'.implode(',', array_keys(BudgetItem::KINDS)),
             'group_name'  => 'nullable|string|max:255',
             'name'        => 'required|string|max:255',
             'description' => 'nullable|string|max:2000',
@@ -167,15 +177,16 @@ class BudgetController extends Controller
         $data = $request->validate([
             'year'     => 'required|integer|min:2020|max:2100',
             'division' => 'required|in:'.implode(',', array_keys(BudgetItem::DIVISIONS)),
+            'kind'     => 'required|in:'.implode(',', array_keys(BudgetItem::KINDS)),
             'amount'   => 'required|numeric|min:0|max:100000000000000',
         ]);
 
         BudgetLimit::updateOrCreate(
-            ['year' => $data['year'], 'division' => $data['division']],
+            ['year' => $data['year'], 'division' => $data['division'], 'kind' => $data['kind']],
             ['amount' => $data['amount'], 'updated_by' => Auth::id()]
         );
 
-        return back()->with('success', 'Anggaran '.BudgetItem::DIVISIONS[$data['division']].' '.$data['year'].' disimpan: Rp '.number_format($data['amount'], 0, ',', '.').'.');
+        return back()->with('success', 'Anggaran '.BudgetItem::DIVISIONS[$data['division']].' '.BudgetItem::KINDS[$data['kind']].' '.$data['year'].' disimpan: Rp '.number_format($data['amount'], 0, ',', '.').'.');
     }
 
     public function storeExpense(Request $request)
@@ -183,6 +194,7 @@ class BudgetController extends Controller
         $this->normalizeMoney($request);
         $data = $request->validate([
             'division'       => 'required_without:budget_item_id|nullable|in:'.implode(',', array_keys(BudgetItem::DIVISIONS)),
+            'kind'           => 'required_without:budget_item_id|nullable|in:'.implode(',', array_keys(BudgetItem::KINDS)),
             'year'           => 'required_without:budget_item_id|nullable|integer|min:2020|max:2100',
             'budget_item_id' => 'nullable|exists:budget_items,id',
             'spent_at'       => 'required|date',
@@ -196,18 +208,19 @@ class BudgetController extends Controller
             $item = BudgetItem::find($data['budget_item_id']);
             $data['division'] = $item->division;
             $data['year'] = $item->year;
+            $data['kind'] = $item->kind;
         }
 
         $expense = BudgetExpense::create($data + ['created_by' => Auth::id()]);
 
-        $label = BudgetItem::DIVISIONS[$expense->division];
-        $total = (float) (BudgetLimit::where('year', $expense->year)->where('division', $expense->division)->value('amount')
-            ?? BudgetItem::where('year', $expense->year)->where('division', $expense->division)->sum('total'));
-        $balance = $total - (float) BudgetExpense::where('year', $expense->year)->where('division', $expense->division)->sum('amount');
+        $label = BudgetItem::DIVISIONS[$expense->division].' '.BudgetItem::KINDS[$expense->kind];
+        $where = fn ($q) => $q->where('year', $expense->year)->where('division', $expense->division)->where('kind', $expense->kind);
+        $total = (float) ($where(BudgetLimit::query())->value('amount') ?? $where(BudgetItem::query())->sum('total'));
+        $balance = $total - (float) $where(BudgetExpense::query())->sum('amount');
 
         $msg = 'Realisasi Rp '.number_format($expense->amount, 0, ',', '.')." dicatat. Saldo $label {$expense->year}: Rp ".number_format($balance, 0, ',', '.').'.';
 
-        return back()->with($balance < 0 ? 'error' : 'success', $balance < 0 ? $msg.' Perhatian: realisasi melebihi anggaran divisi.' : $msg);
+        return back()->with($balance < 0 ? 'error' : 'success', $balance < 0 ? $msg.' Perhatian: realisasi melebihi anggaran jenis ini.' : $msg);
     }
 
     public function destroyExpense(BudgetExpense $expense)
