@@ -40,7 +40,7 @@
                 <form method="POST" action="{{ route('budget.expenses.store') }}" class="grid grid-cols-1 md:grid-cols-5 gap-3 items-end">
                     @csrf <input type="hidden" name="budget_item_id" value="{{ $item->id }}">
                     <label class="text-xs text-gray-500">Tanggal<input type="date" name="spent_at" value="{{ old('spent_at', now()->toDateString()) }}" required class="mt-1 w-full rounded-lg border-gray-300 text-sm"></label>
-                    <label class="text-xs text-gray-500">Nominal (Rp)<input type="number" step="any" min="0" name="amount" value="{{ old('amount') }}" required class="mt-1 w-full rounded-lg border-gray-300 text-sm"></label>
+                    <label class="text-xs text-gray-500">Nominal (Rp)<input data-rupiah type="text" inputmode="decimal" autocomplete="off" name="amount" value="{{ old('amount') }}" required class="mt-1 w-full rounded-lg border-gray-300 text-sm"></label>
                     <label class="text-xs text-gray-500">No. invoice / PO<input name="ref_no" value="{{ old('ref_no') }}" class="mt-1 w-full rounded-lg border-gray-300 text-sm"></label>
                     <label class="text-xs text-gray-500 md:col-span-2">Keterangan<input name="description" value="{{ old('description') }}" class="mt-1 w-full rounded-lg border-gray-300 text-sm"></label>
                     <div class="md:col-span-5"><button class="px-4 py-2 bg-indigo-600 text-white text-sm rounded-lg hover:bg-indigo-500">Catat realisasi</button></div>
@@ -74,4 +74,5 @@
             </details>
         </div>
     </div>
+    @include('budget._rupiah')
 </x-app-layout>

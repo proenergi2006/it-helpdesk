@@ -75,6 +75,22 @@ class BudgetTest extends TestCase
         $this->actingAs($user)->post('/it-budget/expenses', ['spent_at' => '2027-01-10', 'amount' => 1000])->assertSessionHasErrors('division');
     }
 
+    public function test_nominal_berformat_rupiah_diterima(): void
+    {
+        $user = $this->viewer();
+
+        $this->actingAs($user)->post('/it-budget/limits', ['year' => 2027, 'division' => 'infrastructure', 'amount' => '1.549.190.000'])->assertSessionHasNoErrors();
+        $this->assertSame(1549190000.0, \App\Models\BudgetLimit::first()->amount);
+
+        $this->actingAs($user)->post('/it-budget/expenses', ['division' => 'infrastructure', 'year' => 2027, 'spent_at' => '2027-01-10', 'amount' => 'Rp 2.500.000,50'])->assertSessionHasNoErrors();
+        $this->assertSame(2500000.5, BudgetExpense::first()->amount);
+
+        $this->actingAs($user)->post('/it-budget/items', ['year' => 2027, 'division' => 'aplikasi', 'name' => 'Apple', 'total' => '1.772.100', 'timing' => '1']);
+        $this->assertSame(1772100.0, BudgetItem::firstWhere('name', 'Apple')->total);
+
+        $this->actingAs($user)->get('/it-budget?year=2027')->assertOk()->assertSee('data-rupiah', false);
+    }
+
     public function test_realisasi_berlebih_diberi_peringatan_dan_pos_berealisasi_tidak_bisa_dihapus(): void
     {
         $item = $this->item();

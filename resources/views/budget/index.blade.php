@@ -37,7 +37,7 @@
                             <form method="POST" action="{{ route('budget.limits.set') }}" class="mt-4 pt-3 border-t border-gray-100 flex items-end gap-2">
                                 @csrf <input type="hidden" name="year" value="{{ $year }}"><input type="hidden" name="division" value="{{ $s['key'] }}">
                                 <label class="flex-1 text-xs text-gray-500">Anggaran {{ $s['label'] }} setahun (Rp)
-                                    <input type="number" step="any" min="0" name="amount" value="{{ $s['limit_set'] || $s['total'] ? (float) $s['total'] : '' }}" required class="mt-1 w-full rounded-lg border-gray-300 text-sm">
+                                    <input data-rupiah type="text" inputmode="decimal" autocomplete="off" name="amount" value="{{ $s['limit_set'] || $s['total'] ? (float) $s['total'] : '' }}" required class="mt-1 w-full rounded-lg border-gray-300 text-sm">
                                 </label>
                                 <button class="px-3 py-2 bg-indigo-600 text-white text-sm rounded-lg hover:bg-indigo-500">Simpan</button>
                             </form>
@@ -74,7 +74,7 @@
                         <input type="date" name="spent_at" value="{{ old('spent_at', now()->toDateString()) }}" required class="mt-1 w-full rounded-lg border-gray-300 text-sm">
                     </label>
                     <label class="text-xs text-gray-500">Nominal (Rp)
-                        <input type="number" step="any" min="0" name="amount" value="{{ old('amount') }}" required class="mt-1 w-full rounded-lg border-gray-300 text-sm">
+                        <input data-rupiah type="text" inputmode="decimal" autocomplete="off" name="amount" value="{{ old('amount') }}" required class="mt-1 w-full rounded-lg border-gray-300 text-sm">
                     </label>
                     <label class="text-xs text-gray-500">No. invoice / PO
                         <input name="ref_no" value="{{ old('ref_no') }}" class="mt-1 w-full rounded-lg border-gray-300 text-sm">
@@ -150,4 +150,5 @@
             <datalist id="budget-groups">@foreach ($items->pluck('group_name')->filter()->unique() as $g)<option value="{{ $g }}">@endforeach</datalist>
         </div>
     </div>
+    @include('budget._rupiah')
 </x-app-layout>

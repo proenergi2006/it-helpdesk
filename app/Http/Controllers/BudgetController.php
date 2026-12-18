@@ -16,6 +16,31 @@ class BudgetController extends Controller
         return $user && in_array(strtolower((string) $user->email), array_map('strtolower', config('helpdesk.budget_viewers', [])), true);
     }
 
+    // Terima nominal berformat rupiah ("1.500.000" atau "1.500.000,50") sebagai angka biasa
+    private function normalizeMoney(Request $request): void
+    {
+        $clean = function ($v) {
+            if (!is_string($v)) {
+                return $v;
+            }
+            $v = trim(str_replace(['Rp', ' '], '', $v));
+            if (str_contains($v, ',')) {
+                return str_replace(',', '.', str_replace('.', '', $v));
+            }
+
+            return preg_match('/^\d{1,3}(\.\d{3})+$/', $v) ? str_replace('.', '', $v) : $v;
+        };
+
+        foreach (['amount', 'total'] as $key) {
+            if ($request->has($key)) {
+                $request->merge([$key => $clean($request->input($key))]);
+            }
+        }
+        if (is_array($request->input('plan'))) {
+            $request->merge(['plan' => array_map($clean, $request->input('plan'))]);
+        }
+    }
+
     public function index(Request $request)
     {
         $year = (int) ($request->query('year') ?: max(BudgetItem::max('year'), BudgetLimit::max('year')) ?: 2027);
@@ -104,6 +129,7 @@ class BudgetController extends Controller
 
     public function storeItem(Request $request)
     {
+        $this->normalizeMoney($request);
         $data = $request->validate($this->itemRules());
 
         $item = BudgetItem::create(array_merge(
@@ -117,6 +143,7 @@ class BudgetController extends Controller
 
     public function updateItem(Request $request, BudgetItem $item)
     {
+        $this->normalizeMoney($request);
         $data = $request->validate($this->itemRules());
         $item->update(array_merge(collect($data)->except(['plan', 'total', 'timing'])->all(), $this->planFrom($data)));
 
@@ -136,6 +163,7 @@ class BudgetController extends Controller
 
     public function setLimit(Request $request)
     {
+        $this->normalizeMoney($request);
         $data = $request->validate([
             'year'     => 'required|integer|min:2020|max:2100',
             'division' => 'required|in:'.implode(',', array_keys(BudgetItem::DIVISIONS)),
@@ -152,6 +180,7 @@ class BudgetController extends Controller
 
     public function storeExpense(Request $request)
     {
+        $this->normalizeMoney($request);
         $data = $request->validate([
             'division'       => 'required_without:budget_item_id|nullable|in:'.implode(',', array_keys(BudgetItem::DIVISIONS)),
             'year'           => 'required_without:budget_item_id|nullable|integer|min:2020|max:2100',

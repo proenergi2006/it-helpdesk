@@ -27,7 +27,7 @@
     </label>
     <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
         <label class="text-xs text-gray-500">Total anggaran setahun (Rp)
-            <input type="number" step="any" min="0" name="total" value="{{ old('total', $item->exists ? (float) $item->total : '') }}" class="mt-1 w-full rounded-lg border-gray-300 text-sm" placeholder="mis. 12888000">
+            <input data-rupiah type="text" inputmode="decimal" autocomplete="off" name="total" value="{{ old('total', $item->exists ? (float) $item->total : '') }}" class="mt-1 w-full rounded-lg border-gray-300 text-sm" placeholder="mis. 12888000">
         </label>
         <label class="text-xs text-gray-500">Jadwal pembayaran
             <select name="timing" class="mt-1 w-full rounded-lg border-gray-300 text-sm">
@@ -46,7 +46,7 @@
         <div class="grid grid-cols-3 md:grid-cols-6 lg:grid-cols-12 gap-2 mt-2">
             @foreach (\App\Models\BudgetItem::MONTHS as $i => $m)
                 <label class="text-[11px] text-gray-400">{{ $m }}
-                    <input type="number" step="any" min="0" name="plan[{{ $i }}]" value="{{ (float) ($plan[$i] ?? 0) ?: '' }}" class="mt-0.5 w-full rounded-md border-gray-300 text-xs px-1.5 py-1">
+                    <input data-rupiah data-compact type="text" inputmode="decimal" autocomplete="off" name="plan[{{ $i }}]" value="{{ (float) ($plan[$i] ?? 0) ?: '' }}" class="mt-0.5 w-full rounded-md border-gray-300 text-xs px-1.5 py-1">
                 </label>
             @endforeach
         </div>
