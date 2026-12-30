@@ -608,12 +608,20 @@ class AssetController extends Controller
                 // Kode aset tidak berubah.
                 // perubahan cabang / lokasi / pengguna dicatat sebagai mutasi, bukan ditimpa diam-diam
                 $place = array_intersect_key($attrs, array_flip(['cabang', 'location', 'user_id', 'user_name', 'user_department']));
-                $existing->update(array_diff_key($attrs, $place) + ($dept ? ['department' => $dept] : []));
-                $existing->mutateTo($place, 'Perubahan lewat import', null, Auth::id());
-                $updated++;
+                try {
+                    $existing->update(array_diff_key($attrs, $place) + ($dept ? ['department' => $dept] : []));
+                    $existing->mutateTo($place, 'Perubahan lewat import', null, Auth::id());
+                    $updated++;
+                } catch (\Illuminate\Database\QueryException $e) {
+                    $skipped[] = "baris {$line}: gagal disimpan (".$this->importErrorHint($e).')';
+                }
             } else {
-                Asset::create($attrs + ['department' => $dept ?? 'IT', 'created_by' => Auth::id()]);
-                $created++;
+                try {
+                    Asset::create($attrs + ['department' => $dept ?? 'IT', 'created_by' => Auth::id()]);
+                    $created++;
+                } catch (\Illuminate\Database\QueryException $e) {
+                    $skipped[] = "baris {$line}: gagal disimpan (".$this->importErrorHint($e).')';
+                }
             }
         }
 
@@ -623,6 +631,15 @@ class AssetController extends Controller
         }
 
         return redirect()->route('assets.index')->with(($created || $updated) ? 'success' : 'error', $msg);
+    }
+
+    private function importErrorHint(\Illuminate\Database\QueryException $e): string
+    {
+        if (preg_match("/Data too long for column '(\w+)'/", $e->getMessage(), $m)) {
+            return "isi kolom {$m[1]} terlalu panjang";
+        }
+
+        return 'data tidak valid';
     }
 
     public function reconcileForm()
